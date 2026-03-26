@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3 uid="uid://sh1eld0001"]
+
+[ext_resource type="Script" path="res://scripts/obstacle/shield_block.gd" id="1_shield"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_shield"]
+size = Vector3(0.9, 1.0, 0.9)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_shield"]
+size = Vector3(0.9, 1.0, 0.9)
+
+[node name="ShieldBlock" type="StaticBody3D"]
+collision_layer = 16
+collision_mask = 8
+script = ExtResource("1_shield")
+_hit_point = 5
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_shield")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_shield")

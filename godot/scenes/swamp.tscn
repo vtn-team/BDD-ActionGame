@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3 uid="uid://swamp0001"]
+
+[ext_resource type="Script" path="res://scripts/ground/swamp.gd" id="1_swamp"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_swamp"]
+size = Vector3(1, 0.1, 1)
+
+[node name="Swamp" type="Node3D"]
+script = ExtResource("1_swamp")
+_inhibition_time = 2.0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_swamp")
