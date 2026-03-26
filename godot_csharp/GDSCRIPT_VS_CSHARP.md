@@ -6,7 +6,98 @@ Godot 4.x ではGDScript（独自スクリプト言語）とC#（.NET 6+）の2�
 
 ---
 
-## 1. 言語の基本特性
+## 1. Unity → Godot GDScript → Godot C# 対応表
+
+このプロジェクトの実コードに基づいた3言語の対応表です。
+
+| Unity (C#) | Godot GDScript | Godot C# | 備考 |
+|-------------|----------------|----------|------|
+| `MonoBehaviour` | `extends Node3D` / `extends CharacterBody3D` | `: Node3D` / `: CharacterBody3D` | Godotは用途別に基底クラスが分かれる |
+| `[SerializeField]` | `@export var` | `[Export] private` | Godot C#はprivateでもExport可能 |
+| `Awake()` / `Start()` | `func _ready():` | `public override void _Ready()` | Godotは`_Ready()`に統合。Awake相当はなし |
+| `Update()` | `func _process(delta):` | `public override void _Process(double delta)` | C#はdoubleで受けてfloatにキャスト |
+| `FixedUpdate()` | `func _physics_process(delta):` | `public override void _PhysicsProcess(double delta)` | 物理更新用 |
+| `InputSystem` | `Input.is_action_pressed()` | `Input.IsActionPressed()` | GodotはInput Mapで定義、言語問わず同じ仕組み |
+| `Rigidbody` (trigger) | `extends Area3D` | `: Area3D` | トリガー用途はArea3D |
+| `OnTriggerEnter` | `body_entered.connect(func)` | `BodyEntered += Method` | C#はイベント構文 |
+| `interface` | ダックタイピング (`has_method`) | `interface` | **C#最大の利点：型安全なインターフェース** |
+| `abstract class` | 基底クラス + `push_error()` | `abstract class` / `virtual` | C#は言語レベルでabstract対応 |
+| `Resources.Load<T>()` | `load()` / `preload()` | `GD.Load<T>()` | C#はジェネリクスでキャスト不要 |
+| `Prefab` | `PackedScene (.tscn)` | `PackedScene (.tscn)` | 同じ。`Instantiate<T>()`でキャスト |
+| `Instantiate()` | `scene.instantiate()` | `scene.Instantiate<T>()` | C#はジェネリクスで型付き |
+| `SubclassSelector` | `@export var skill: SkillBase` (Resource継承) | `[Export] SkillBase _skill` ([GlobalClass] Resource) | Godotはインスペクタで派生クラスを選択可能 |
+| `ScriptableObject` | `extends Resource` | `: Resource` + `[GlobalClass]` | Godot C#は`[GlobalClass]`属性が必要 |
+| `Destroy(gameObject)` | `queue_free()` | `QueueFree()` | 同じ仕組み |
+| `gameObject.SetActive(false)` | `visible = false` + `set_process(false)` | `Visible = false` + `SetProcess(false)` | Godotは表示と処理を個別に制御 |
+| `[RequireComponent]` | なし（シーンで設定） | なし（シーンで設定） | Godotはシーンツリーで担保 |
+| `GetComponent<T>()` | `get_node()` / `$NodeName` | `GetNode<T>()` | Godotはノードパスベース |
+| `FindObjectOfType<T>()` | `get_tree().get_nodes_in_group()` | `GetTree().GetNodesInGroup()` | Godotはグループで検索が主流 |
+| `tag == "Player"` | `body is Player` / `is_in_group("player")` | `body is Player` | C#はパターンマッチングで型安全 |
+| `DOTween` | `create_tween()` | `CreateTween()` | Godot内蔵Tweenエンジン |
+| `Coroutine` | `await` / Tween callback | `await` / Tween + `Callable.From()` | C#はCallableラッパーが必要 |
+| `LayerMask` | `collision_layer` / `collision_mask` | `CollisionLayer` / `CollisionMask` | Godotはビットマスクで管理 |
+
+### 実コード比較：IHitTarget
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│ Unity C#                                                            │
+├─────────────────────────────────────────────────────────────────────┤
+│ public interface IHitTarget {                                       │
+│     bool Damage(int amount);                                        │
+│ }                                                                   │
+│ // 利用側                                                            │
+│ if (collision.TryGetComponent<IHitTarget>(out var target))           │
+│     target.Damage(10);                                              │
+├─────────────────────────────────────────────────────────────────────┤
+│ Godot GDScript                                                      │
+├─────────────────────────────────────────────────────────────────────┤
+│ # インターフェースなし → 基底クラス + ダックタイピング                    │
+│ class_name IHitTarget                                               │
+│ extends RefCounted                                                  │
+│ func damage(_amount: int) -> bool:                                  │
+│     push_error("must be overridden")                                │
+│ # 利用側                                                             │
+│ if body.has_method("damage"):                                       │
+│     body.damage(10)                                                 │
+├─────────────────────────────────────────────────────────────────────┤
+│ Godot C#                                                            │
+├─────────────────────────────────────────────────────────────────────┤
+│ public interface IHitTarget {                                       │
+│     bool Damage(int amount);                                        │
+│ }                                                                   │
+│ // 利用側 → Unityとほぼ同じ！                                         │
+│ if (body is IHitTarget target)                                      │
+│     target.Damage(10);                                              │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### 実コード比較：スキルシステム（SubclassSelector相当）
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│ Unity C#                                                            │
+├─────────────────────────────────────────────────────────────────────┤
+│ [SerializeReference, SubclassSelector]                              │
+│ private ISkill _skill;  // インスペクタで具象クラス選択                  │
+├─────────────────────────────────────────────────────────────────────┤
+│ Godot GDScript                                                      │
+├─────────────────────────────────────────────────────────────────────┤
+│ @export var _skill: SkillBase  # Resource継承でインスペクタ選択         │
+├─────────────────────────────────────────────────────────────────────┤
+│ Godot C#                                                            │
+├─────────────────────────────────────────────────────────────────────┤
+│ [Export] private SkillBase _skill;  // [GlobalClass] Resourceで選択   │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+**ポイント**: Unity経験者にとって、Godot C#は**ほぼ同じ設計パターンがそのまま使える**。GDScriptの場合はダックタイピングやResourceベースの代替パターンに慣れる必要がある。
+
+---
+
+## 2. GDScript vs C# 詳細比較
+
+### 2.1. 言語の基本特性
 
 | 項目 | GDScript | C# |
 |------|----------|-----|
@@ -18,7 +109,7 @@ Godot 4.x ではGDScript（独自スクリプト言語）とC#（.NET 6+）の2�
 
 ---
 
-## 2. インターフェースの違い
+### 2.2. インターフェースの違い
 
 ### GDScript: ダックタイピングで疑似インターフェース
 ```gdscript
@@ -53,7 +144,7 @@ if (body is IHitTarget target)
 
 ---
 
-## 3. Export変数とプロパティ
+### 2.3. Export変数とプロパティ
 
 ### GDScript
 ```gdscript
@@ -71,7 +162,7 @@ if (body is IHitTarget target)
 
 ---
 
-## 4. シグナル接続
+### 2.4. シグナル接続
 
 ### GDScript
 ```gdscript
@@ -98,7 +189,7 @@ private void OnBodyEntered(Node3D body)
 
 ---
 
-## 5. Tween（アニメーション）
+### 2.5. Tween（アニメーション）
 
 ### GDScript
 ```gdscript
@@ -135,7 +226,7 @@ tween.TweenCallback(Callable.From(() =>
 
 ---
 
-## 6. 静的関数（Builderパターン）
+### 2.6. 静的関数（Builderパターン）
 
 ### GDScript
 ```gdscript
@@ -161,7 +252,7 @@ public static Bullet Builder(int attackPower, float speed, ...)
 
 ---
 
-## 7. 物理空間クエリ
+### 2.7. 物理空間クエリ
 
 ### GDScript
 ```gdscript
@@ -189,7 +280,7 @@ var results = spaceState.IntersectShape(query);
 
 ---
 
-## 8. パフォーマンス比較
+## 3. パフォーマンス比較
 
 | 項目 | GDScript | C# |
 |------|----------|-----|
@@ -203,7 +294,7 @@ var results = spaceState.IntersectShape(query);
 
 ---
 
-## 9. エコシステムと開発体験
+## 4. エコシステムと開発体験
 
 | 項目 | GDScript | C# |
 |------|----------|-----|
@@ -216,7 +307,7 @@ var results = spaceState.IntersectShape(query);
 
 ---
 
-## 10. このプロジェクトでの所感
+## 5. このプロジェクトでの所感
 
 ### GDScriptの良い点
 - **ラムダ式がシンプル**：Tweenのコールバック等が簡潔に書ける
